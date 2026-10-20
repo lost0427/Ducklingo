@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -54,7 +54,7 @@ def create_app(db_path: str | Path = "data/ducklingo.db", config: AuthConfig | N
         finally:
             await scheduler.stop()
 
-    app = FastAPI(title="Ducklingo", lifespan=lifespan)
+    app = FastAPI(title="Ducklingo", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
     app.include_router(router(store, auth_config))
     app.include_router(video_router(store, auth_config, root, media))
     app.include_router(asr_router(store, auth_config, root, media, settings, runner))
@@ -68,7 +68,7 @@ def create_app(db_path: str | Path = "data/ducklingo.db", config: AuthConfig | N
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         return response
 
-    dist = root / "frontend" / "dist"
+    dist = (root / "frontend" / "dist").resolve()
     assets = dist / "assets"
     if assets.is_dir():
         app.mount("/assets", StaticFiles(directory=assets), name="assets")
@@ -76,7 +76,11 @@ def create_app(db_path: str | Path = "data/ducklingo.db", config: AuthConfig | N
     if dist.is_dir():
         @app.get("/{path:path}")
         def spa(path: str):
-            target = dist / path
+            if path in {"openapi.json", "docs", "docs/oauth2-redirect", "redoc"}:
+                raise HTTPException(404, "Not found")
+            target = (dist / path).resolve()
+            if not target.is_relative_to(dist):
+                raise HTTPException(404, "Not found")
             if path and target.is_file():
                 return FileResponse(target)
             return FileResponse(dist / "index.html")
