@@ -13,7 +13,7 @@ def mask_key(key: str) -> str:
 
 
 class SettingsStore:
-    """provider_settings: user_id=0 is the admin shared row; user rows override per field."""
+    """Provider settings are selected as a whole to keep credentials with their endpoint."""
 
     def __init__(self, path: str | Path):
         self.path = Path(path)
@@ -81,21 +81,14 @@ class SettingsStore:
             ).fetchone()
 
     def resolve(self, user_id: int, service: str) -> dict | None:
-        merged: dict[str, str] = {}
         own = self.get(user_id, service)
         shared = self.get(GLOBAL, service)
         if own is not None and own["config_source"] == "shared":
-            rows = (shared,)
+            selected = shared
         elif own is not None and own["config_source"] == "personal":
-            rows = (own,)
+            selected = own
         else:
-            rows = (shared, own)
-        for row in rows:
-            if row is None:
-                continue
-            for name in FIELDS:
-                if name == "config_source":
-                    continue
-                if row[name]:
-                    merged[name] = row[name]
-        return merged or None
+            selected = own if own is not None and any(own[name] for name in FIELDS if name != "config_source") else shared
+        if selected is None:
+            return None
+        return {name: selected[name] for name in FIELDS if name != "config_source" and selected[name]} or None

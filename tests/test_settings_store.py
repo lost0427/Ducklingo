@@ -40,7 +40,7 @@ class SettingsStoreTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store_in(directory).put(1, "asr", {"nope": "x"})
 
-    def test_resolve_user_overrides_global_per_field(self):
+    def test_personal_settings_never_inherit_shared_credentials(self):
         with tempfile.TemporaryDirectory() as directory:
             store = store_in(directory)
             self.assertIsNone(store.resolve(7, "asr"))
@@ -48,9 +48,21 @@ class SettingsStoreTest(unittest.TestCase):
             store.put(7, "asr", {"model": "m-user"})
             self.assertEqual(
                 resolved(store, 7, "asr"),
-                {"kind": "cloud", "base_url": "https://global", "api_key": "gk", "model": "m-user"},
+                {"model": "m-user"},
             )
             self.assertEqual(resolved(store, 8, "asr")["model"], "m-global")
+
+    def test_custom_endpoint_cannot_receive_shared_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = store_in(directory)
+            for service in ("asr", "sentence", "translate"):
+                store.put(GLOBAL, service, {"base_url": "https://trusted", "api_key": "shared-secret", "model": "shared"})
+                store.put(7, service, {"base_url": "https://untrusted"})
+                self.assertEqual(resolved(store, 7, service), {"base_url": "https://untrusted"})
+                store.put(7, service, {"base_url": "https://untrusted", "config_source": "shared"})
+                self.assertEqual(resolved(store, 7, service)["base_url"], "https://trusted")
+                store.put(7, service, {"config_source": "personal"})
+                self.assertIsNone(store.resolve(7, service))
 
     def test_services_are_isolated(self):
         with tempfile.TemporaryDirectory() as directory:
