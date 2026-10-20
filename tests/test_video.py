@@ -266,8 +266,10 @@ class VideoDownloadTest(unittest.TestCase):
                 f"/api/video/upload/{uploaded['id']}",
                 headers={"X-CSRF-Token": bob_csrf},
             )
-            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.status_code, 404)
             self.assertTrue((root / "data" / "uploads" / "1" / f"{uploaded['id']}.mp4").exists())
+            self.assertIsNotNone(MediaStore(db_path).get(uploaded["id"]))
+            self.assertEqual(alice.get(f"/api/video/file/{uploaded['id']}").content, b"alice video")
 
 
 class MediaStoreTest(unittest.TestCase):

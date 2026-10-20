@@ -238,6 +238,9 @@ def router(store: AuthStore, config: AuthConfig, root: Path, media: MediaStore |
         check_csrf(request, ducklingo_session, x_csrf_token, origin)
         if not FILE_ID_PATTERN.fullmatch(file_id):
             raise HTTPException(404, "Uploaded file not found")
+        row = media.get(file_id)
+        if not row or row["user_id"] != user["id"]:
+            raise HTTPException(404, "Uploaded file not found")
         directory = media_dir(user["id"])
         translation_checkpoint = directory / f"{file_id}.translation.json"
         try:
@@ -248,7 +251,7 @@ def router(store: AuthStore, config: AuthConfig, root: Path, media: MediaStore |
             (directory / Path(archive).name).unlink(missing_ok=True)
         for path in directory.glob(f"{file_id}.*"):
             path.unlink(missing_ok=True)
-        media.delete(file_id)
+        media.delete(file_id, user["id"])
         return {"ok": True}
 
     return api

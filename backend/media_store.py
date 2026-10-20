@@ -100,9 +100,9 @@ class MediaStore:
                 (user_id,),
             ).fetchall()
 
-    def delete(self, file_id: str) -> None:
+    def delete(self, file_id: str, user_id: int) -> None:
         with self._db() as db:
-            db.execute("DELETE FROM files WHERE id = ?", (file_id,))
+            db.execute("DELETE FROM files WHERE id = ? AND user_id = ?", (file_id, user_id))
 
     def reconcile_user(self, user_id: int, directory: Path) -> None:
         directory.mkdir(parents=True, exist_ok=True)
@@ -127,4 +127,4 @@ class MediaStore:
                 path.unlink(missing_ok=True)
         for row in self.list_for_user(user_id):
             if row["id"] not in seen:
-                self.delete(row["id"])
+                self.delete(row["id"], user_id)
