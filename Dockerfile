@@ -26,6 +26,7 @@ COPY prompts/ ./prompts/
 COPY serve.py ./serve.py
 COPY config/config.example.toml ./config/config.example.toml
 COPY config/asr_models.example.toml ./config/asr_models.example.toml
+# serve.py copies config.example.toml to config.toml on first start.
 COPY --from=frontend /app/frontend/dist ./frontend/dist
 
 RUN mkdir -p /app/data && chmod 777 /app/data
