@@ -2,6 +2,7 @@ import json
 import subprocess
 from pathlib import Path
 
+from . import netguard
 from .config import load_config, project_path
 from .tools import ensure_ffmpeg, ensure_untracker, ensure_ytdlp
 from .video import VideoQuality, download_video
@@ -15,6 +16,7 @@ def untrack_url(url: str, root: Path | None = None) -> str:
     root = root or Path.cwd()
     try:
         config = load_config(project_path("config/config.toml", root))
+        netguard.policy_from_config(config).require_video(url)
         binary = ensure_untracker(project_path(config["tools"]["data_dir"], root))
         result = subprocess.run(
             [str(binary), "--json", "--timeout", "5", url],
@@ -37,6 +39,7 @@ def download_from_config(
 ) -> Path:
     root = root or Path.cwd()
     config = load_config(project_path(str(config_path), root))
+    netguard.policy_from_config(config).require_video(url)
     tools = project_path(config["tools"]["data_dir"], root)
     ytdlp = ensure_ytdlp(tools)
     ffmpeg = ensure_ffmpeg(

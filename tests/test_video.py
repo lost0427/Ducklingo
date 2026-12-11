@@ -13,7 +13,7 @@ from backend.auth.store import AuthStore
 from backend.media_store import MediaStore, sanitize_filename
 from backend.video import download_video, format_selector
 from backend.video_api import load_upload_config
-from backend.workflow import untrack_url
+from backend.workflow import download_from_config, untrack_url
 
 
 class VideoDownloadTest(unittest.TestCase):
@@ -61,6 +61,17 @@ class VideoDownloadTest(unittest.TestCase):
                 self.assertEqual(download_video("url", output, Path("yt"), Path("ffmpeg"), retry_delay=0), output)
                 self.assertEqual(calls, 2)
                 self.assertEqual(timeouts, [3600, 3600])
+
+    def test_download_rejects_host_outside_allowlist(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config").mkdir()
+            (root / "config" / "config.toml").write_text(
+                '[tools]\ndata_dir = "data/tools"\n[network]\nprovider_hosts = []\nvideo_hosts = ["example.com"]\n',
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                download_from_config("https://evil.test/video", root / "video.mp4", root=root)
 
     def test_http_download_persists_and_serves_file(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -441,7 +452,10 @@ class UntrackUrlTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "config").mkdir()
-            (root / "config" / "config.toml").write_text('[tools]\ndata_dir = "data/tools"\n', encoding="utf-8")
+            (root / "config" / "config.toml").write_text(
+                '[tools]\ndata_dir = "data/tools"\n[network]\nprovider_hosts = []\nvideo_hosts = ["x.com"]\n',
+                encoding="utf-8",
+            )
             binary = root / "untracker.exe"
             binary.write_bytes(b"")
             result = type(

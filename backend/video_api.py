@@ -94,6 +94,10 @@ def router(store: AuthStore, config: AuthConfig, root: Path, media: MediaStore |
         output = media_dir(user["id"]) / f"{file_id}.mp4"
         try:
             download_from_config(str(data.url), output, root=root, quality=data.quality)
+        except ValueError as exc:
+            for path in output.parent.glob(f"{file_id}*"):
+                path.unlink(missing_ok=True)
+            raise HTTPException(400, str(exc)[:300] or "video URL is not allowed") from exc
         except (OSError, RuntimeError) as exc:
             for path in output.parent.glob(f"{file_id}*"):
                 path.unlink(missing_ok=True)
