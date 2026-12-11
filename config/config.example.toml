@@ -47,3 +47,10 @@ login_lock_minutes = 15
 csrf_enabled = true
 cookie_secure = true
 allowed_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+[network]
+# Literal allowlist for outbound URLs: nothing is DNS-resolved.
+# Domain entries also match subdomains; IP entries must include a port.
+# Leaving this section out blocks every provider and video URL.
+provider_hosts = ["api.openai.com", "api.deepseek.com", "api.mistral.ai", "openrouter.ai"]
+video_hosts = ["youtube.com", "youtu.be", "bilibili.com", "b23.tv", "vimeo.com"]
