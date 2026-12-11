@@ -96,7 +96,7 @@ def router(
         existing = settings.get(target, service)
         merged = {name: existing[name] for name in FIELDS} if existing else {}
         try:
-            settings.put(target, service, {**merged, **values})
+            settings.put(target, service, {**merged, **values}, allow_private=user["role"] == "admin")
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         return {"ok": True}

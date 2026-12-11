@@ -8,6 +8,7 @@ from unittest.mock import patch
 from backend.batch_scheduler import PipelineScheduler
 from backend.batch_store import BatchStore
 from backend.media_store import MediaStore
+from backend.netguard import policy_for
 from backend.settings_store import SettingsStore
 
 
@@ -17,7 +18,7 @@ class PipelineSchedulerTest(unittest.IsolatedAsyncioTestCase):
             root = Path(directory)
             batch = BatchStore(root / "app.db")
             media = MediaStore(root / "app.db")
-            settings = SettingsStore(root / "app.db")
+            settings = SettingsStore(root / "app.db", policy_for(["llm"], []))
             settings.put(1, "asr", {"kind": "local", "model": "m"})
             settings.put(1, "sentence", {"base_url": "https://llm/v1", "api_key": "k", "model": "s"})
             settings.put(1, "translate", {"base_url": "https://llm/v1", "api_key": "k", "model": "t"})

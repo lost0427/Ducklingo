@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import netguard
 from .asr_api import router as asr_router
 from .auth.api import AuthConfig, router
 from .auth.store import AuthStore
@@ -32,7 +33,7 @@ def create_app(db_path: str | Path = "data/ducklingo.db", config: AuthConfig | N
     auth_config = config or load_auth_config()
     store = AuthStore(db_path)
     media = MediaStore(db_path)
-    settings = SettingsStore(db_path)
+    settings = SettingsStore(db_path, netguard.load_policy(root))
     jobs = JobStore(db_path)
     batch = BatchStore(db_path)
     concurrency = load_job_config(root)

@@ -30,6 +30,10 @@ class AsrApiTest(unittest.TestCase):
         root = Path(directory.name)
         (root / "config").mkdir()
         (root / "config" / "asr_models.example.toml").write_text(REGISTRY, encoding="utf-8")
+        (root / "config" / "config.toml").write_text(
+            '[network]\nprovider_hosts = ["api.mistral.ai", "llm", "x", "127.0.0.1:11434"]\nvideo_hosts = ["example.com"]\n',
+            encoding="utf-8",
+        )
         db = root / "app.db"
         auth = AuthStore(db)
         auth.create_user("alice", PASSWORD)
@@ -298,6 +302,24 @@ class AsrApiTest(unittest.TestCase):
                 self.assertEqual((status["completed_batches"], status["total_batches"], status["target_language"], status["reasoning_effort"]), (1, 1, "Chinese", "high"))
                 self.assertTrue(status["has_archive"])
                 self.assertEqual(client.get(f"/api/asr/archive/{file_id}").status_code, 200)
+
+
+    def test_rejects_provider_host_outside_allowlist(self):
+        _, _, alice, _, _ = self.build()
+        response = alice.put(
+            "/api/asr/settings",
+            json={"service": "asr", "values": {"kind": "cloud", "base_url": "https://evil.test", "api_key": "k", "model": "m"}},
+            headers=self.csrf(alice),
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_only_admin_can_save_ip_endpoint(self):
+        _, _, alice, _, admin = self.build()
+        payload = {"service": "asr", "values": {"kind": "cloud", "base_url": "http://127.0.0.1:11434", "api_key": "k", "model": "m"}}
+        denied = alice.put("/api/asr/settings", json=payload, headers=self.csrf(alice))
+        self.assertEqual(denied.status_code, 400)
+        allowed = admin.put("/api/asr/settings", json=payload, headers=self.csrf(admin))
+        self.assertEqual(allowed.status_code, 200, allowed.text)
 
 
 if __name__ == "__main__":

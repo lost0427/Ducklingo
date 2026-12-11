@@ -2,11 +2,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from backend.netguard import policy_for
 from backend.settings_store import GLOBAL, SettingsStore, mask_key
 
+TEST_HOSTS = ("api.mistral.ai", "global", "trusted", "untrusted")
 
-def store_in(directory: str) -> SettingsStore:
-    return SettingsStore(Path(directory) / "settings.db")
+
+def store_in(directory: str, provider=TEST_HOSTS) -> SettingsStore:
+    return SettingsStore(Path(directory) / "settings.db", policy_for(provider, ()))
 
 
 def fetched(store: SettingsStore, user_id: int, service: str):
@@ -63,6 +66,26 @@ class SettingsStoreTest(unittest.TestCase):
                 self.assertEqual(resolved(store, 7, service)["base_url"], "https://trusted")
                 store.put(7, service, {"config_source": "personal"})
                 self.assertIsNone(store.resolve(7, service))
+
+    def test_rejects_host_outside_allowlist(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                store_in(directory).put(1, "asr", {"base_url": "https://evil.test"})
+
+    def test_resolve_hides_host_outside_allowlist(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = store_in(directory)
+            store.put(1, "asr", {"base_url": "https://untrusted"})
+            self.assertIsNotNone(store.resolve(1, "asr"))
+            self.assertIsNone(store_in(directory, ("global",)).resolve(1, "asr"))
+
+    def test_ip_endpoint_requires_admin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = store_in(directory, ("127.0.0.1:11434",))
+            with self.assertRaises(ValueError):
+                store.put(1, "asr", {"base_url": "http://127.0.0.1:11434"})
+            store.put(1, "asr", {"base_url": "http://127.0.0.1:11434"}, allow_private=True)
+            self.assertEqual(resolved(store, 1, "asr")["base_url"], "http://127.0.0.1:11434")
 
     def test_services_are_isolated(self):
         with tempfile.TemporaryDirectory() as directory:
